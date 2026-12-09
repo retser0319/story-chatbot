@@ -2,7 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.style.fontSize = (localStorage.getItem("fontScale") || "112.5") + "%";</script>
+<script>
+document.documentElement.style.fontSize = (localStorage.getItem("fontScale") || "112.5") + "%";
+// 휴대폰인데 PC 너비(약 980px)로 그려질 때(Chrome "데스크톱 사이트" 설정 등) 화면을 휴대폰 크기로 확대한다.
+function fitScreen() {
+  const z = navigator.maxTouchPoints > 0 && innerWidth > screen.width * 1.3 ? innerWidth / screen.width : 1;
+  document.documentElement.style.zoom = z;
+  document.documentElement.style.setProperty("--z", z);
+}
+fitScreen();
+addEventListener("resize", fitScreen);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141210">
 <!-- 홈 화면에 추가하면 주소창 없는 앱처럼 열린다 -->
@@ -22,7 +32,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 1rem/1.75 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
-  body { display: flex; flex-direction: column; height: 100dvh; }
+  body { display: flex; flex-direction: column; height: calc(100dvh / var(--z, 1)); }
   button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
     border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 40px; }
   button:disabled { opacity: .45; cursor: default; }
