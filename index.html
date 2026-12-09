@@ -136,8 +136,8 @@ addEventListener("resize", fitScreen);
 <section id="home" class="view">
   <header>
     <h1>내 챗봇</h1>
-    <button class="ghost" type="button" onclick="$('importFile').click()">가져오기</button>
-    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    <button class="ghost" type="button" onclick="openImport()">가져오기</button>
+    <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" class="hidden">
     <button class="ghost" type="button" onclick="location.hash='#/settings'" aria-label="설정">⚙</button>
     <button class="primary" onclick="location.hash='#/new'">+ 만들기</button>
   </header>
@@ -211,6 +211,21 @@ addEventListener("resize", fitScreen);
     </form>
   </div>
 </section>
+
+<!-- 가져오기: 붙여넣기 또는 파일 -->
+<dialog id="importDlg" aria-labelledby="importTitle"
+  style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(560px,92vw);box-sizing:border-box">
+  <h2 id="importTitle" style="margin:0 0 8px;font-size:1.0625rem;color:var(--accent)">챗봇 가져오기</h2>
+  <label for="importText" style="font-size:0.875rem;color:var(--dim)">AI가 만든 설정(JSON)이나 백업 내용을 통째로 붙여 넣으세요.</label>
+  <textarea id="importText" rows="10" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea>
+  <div id="importErr" role="alert" style="color:var(--bad);font-size:0.875rem;margin-top:6px"></div>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button type="button" onclick="$('importFile').click()">파일에서 고르기</button>
+    <span style="flex:1"></span>
+    <button type="button" onclick="$('importDlg').close()">취소</button>
+    <button type="button" class="primary" id="importGo">가져오기</button>
+  </div>
+</dialog>
 
 <!-- 설정 -->
 <section id="settings" class="view">
@@ -826,16 +841,28 @@ $("exportBot").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
 
+function openImport() {
+  $("importText").value = "";
+  $("importErr").textContent = "";
+  $("importDlg").showModal();
+}
+
+async function importText(text) {
+  try {
+    const id = await importBot(parseImport(text));
+    $("importDlg").close();
+    location.hash = `#/chat/${id}`;
+  } catch (err) {
+    $("importErr").textContent = "가져오기 실패: " + err.message;
+  }
+}
+
+$("importGo").onclick = () => importText($("importText").value);
+
 $("importFile").onchange = async e => {
   const file = e.target.files[0];
   e.target.value = "";
-  if (!file) return;
-  try {
-    const id = await importBot(JSON.parse(await file.text()));
-    location.hash = `#/chat/${id}`;
-  } catch (err) {
-    alert("가져오기 실패: " + err.message);
-  }
+  if (file) importText(await file.text());
 };
 
 // ---------- 시작 ----------
