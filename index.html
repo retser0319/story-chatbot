@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141210">
+<!-- 홈 화면에 추가하면 주소창 없는 앱처럼 열린다 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="이야기">
+<title>이야기 챗봇</title>
+<style>
+  :root {
+    --bg: #141210; --panel: #1f1c18; --line: #332d26; --text: #ece6dc; --narr: #b9b0a2; --dim: #8a8174;
+    --accent: #e0a84a; --player: #3a4a5e; --bad: #e06060; --good: #64b46a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 16px/1.75 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 40px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #141210; border-color: var(--accent); font-weight: 700; }
+  button.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--dim); font-size: 14px; padding: 4px 8px; }
+  button.ghost:not(:disabled):hover { color: var(--text); }
+  .view { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .view.on { display: flex; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    padding-top: max(8px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; flex: 1; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .back { min-width: 40px; padding: 4px 8px; }
+  .scroll { flex: 1; overflow-y: auto; }
+
+  /* 홈: 챗봇 목록 */
+  #botList { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column; cursor: pointer; text-align: left; padding: 0; }
+  .card .cover { aspect-ratio: 1; width: 100%; object-fit: cover; display: grid; place-items: center;
+    font-size: 48px; font-weight: 700; color: #141210; }
+  .card .body { padding: 8px 10px 4px; flex: 1; }
+  .card .title { font-weight: 700; line-height: 1.4; }
+  .card .desc { font-size: 13px; color: var(--dim); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .foot { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 4px 10px; font-size: 12px; color: var(--dim); }
+  .empty { padding: 40px 20px; text-align: center; color: var(--dim); }
+
+  /* 편집 화면 */
+  #botForm { padding: 14px; max-width: 720px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  #botForm fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  #botForm legend { color: var(--accent); font-weight: 700; padding: 0 6px; }
+  #botForm label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--narr); }
+  #botForm .hint { font-size: 12px; color: var(--dim); line-height: 1.5; }
+  input[type=text], input[type=password], textarea { font: inherit; font-size: 16px; line-height: 1.5; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%; }
+  #botForm textarea { resize: vertical; min-height: 90px; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .imgpick { display: flex; align-items: center; gap: 12px; }
+  .imgpick .preview { width: 72px; height: 72px; border-radius: 12px; background: var(--line); object-fit: cover; flex: none; }
+  .imgpick.round .preview { border-radius: 50%; width: 56px; height: 56px; }
+  .char { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .check { flex-direction: row !important; align-items: center; gap: 10px !important; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .formbar { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; padding-bottom: 30px; }
+
+  /* 대화 화면 */
+  #hpbar { width: 110px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar > div { height: 100%; transition: width .3s; }
+  #hpbar .label { font-size: 12px; color: var(--dim); line-height: 1.4; }
+  #status { display: none; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+    font-size: 14px; max-height: 55vh; overflow-y: auto; }
+  #status.open { display: block; }
+  #status h2 { font-size: 13px; color: var(--dim); margin: 10px 0 4px; font-weight: 600; }
+  #status dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+  #status dt { color: var(--dim); }
+  #status dd { margin: 0; }
+  .aff { display: grid; grid-template-columns: 70px 1fr 40px; gap: 8px; align-items: center; }
+  .aff .num { text-align: right; color: var(--dim); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  #log { flex: 1; overflow-y: auto; padding: 16px 14px 24px; display: flex; flex-direction: column; gap: 14px; }
+  .player { align-self: flex-end; max-width: 85%; background: var(--player); padding: 8px 14px;
+    border-radius: 16px 16px 4px 16px; overflow-wrap: anywhere; }
+  .story { max-width: 680px; width: 100%; overflow-wrap: anywhere; }
+  .story p { margin: 0 0 12px; color: var(--narr); }
+  .story b { color: var(--text); }
+  .story hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  .line { display: flex; gap: 10px; margin: 4px 0 14px; }
+  .line > div:last-child { flex: 1; min-width: 0; }
+  .ava { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 700; color: #141210; overflow: hidden; }
+  .ava img { width: 100%; height: 100%; object-fit: cover; }
+  .line .name { font-size: 13px; color: var(--accent); font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
+  .line .say { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px;
+    border-radius: 4px 14px 14px 14px; color: var(--text); }
+  .tool { font-size: 13px; color: var(--dim); border-left: 2px solid var(--accent); padding: 0 8px; line-height: 1.5; }
+  .error { align-self: center; border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 6px 12px; font-size: 14px; }
+  .actions { display: flex; gap: 2px; margin-top: -6px; flex-wrap: wrap; }
+  .player-actions { align-self: flex-end; margin-top: -10px; }
+  .chips { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .chips button { text-align: left; font-size: 14px; border-radius: 16px; padding: 6px 14px; min-height: 36px;
+    border-color: var(--accent); color: var(--accent); background: transparent; line-height: 1.4; }
+  .dots::after { content: "…"; animation: blink 1s infinite; color: var(--dim); font-size: 22px; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  #editbar { display: none; align-items: center; justify-content: space-between; padding: 4px 12px;
+    background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; color: var(--accent); }
+  #editbar.on { display: flex; }
+  form#input { display: flex; gap: 8px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 1px solid var(--line); }
+  #text { flex: 1; resize: none; max-height: 40vh; border-radius: 10px; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- 홈: 챗봇 목록 -->
+<section id="home" class="view">
+  <header>
+    <h1>내 챗봇</h1>
+    <button class="ghost" type="button" onclick="$('importFile').click()">가져오기</button>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    <button class="ghost" type="button" onclick="location.hash='#/settings'" aria-label="설정">⚙</button>
+    <button class="primary" onclick="location.hash='#/new'">+ 만들기</button>
+  </header>
+  <div class="scroll"><div id="botList"></div></div>
+</section>
+
+<!-- 만들기 / 편집 -->
+<section id="editor" class="view">
+  <header>
+    <button class="ghost back" type="button" onclick="location.hash = form && form.id ? '#/chat/' + form.id : '#/'" aria-label="뒤로">←</button>
+    <h1 id="editorTitle">챗봇 만들기</h1>
+  </header>
+  <div class="scroll">
+    <form id="botForm">
+      <fieldset>
+        <legend>기본 정보</legend>
+        <div class="imgpick">
+          <img class="preview" id="coverPreview" alt="">
+          <div class="row">
+            <label class="hidden" for="coverFile">대표 이미지</label>
+            <button type="button" onclick="$('coverFile').click()">대표 이미지 선택</button>
+            <button type="button" class="ghost" onclick="setCover(null)">지우기</button>
+            <input type="file" id="coverFile" accept="image/*" class="hidden">
+          </div>
+        </div>
+        <label>이름 *<input type="text" id="f_name" maxlength="60" required placeholder="예: 안개 낀 학원의 비밀"></label>
+        <label>한 줄 소개<input type="text" id="f_description" maxlength="300" placeholder="목록에 보이는 소개 문구"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>세계관</legend>
+        <label>세계관·배경 설정
+          <textarea id="f_world" rows="8" placeholder="시대, 장소, 사회, 규칙, 현재 벌어지는 사건 등"></textarea>
+        </label>
+        <label>시작 장소<input type="text" id="f_start_location" maxlength="60" placeholder="예: 기숙사 302호"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>등장인물</legend>
+        <div class="hint">이야기에 나오는 NPC입니다. 대사에 쓰는 이름 그대로 적으면 말풍선에 프로필 이미지가 붙습니다.</div>
+        <div id="chars" style="display:flex;flex-direction:column;gap:10px"></div>
+        <button type="button" onclick="addChar()">+ 등장인물 추가</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>내 페르소나</legend>
+        <div class="hint">내가 연기할 인물입니다. GM은 이 인물의 말과 행동을 대신 정하지 않습니다.</div>
+        <label>이름<input type="text" id="f_persona_name" maxlength="30" placeholder="예: 한서윤"></label>
+        <label>설정<textarea id="f_persona_text" rows="4" placeholder="나이, 성격, 외모, 처지, 다른 인물과의 관계 등"></textarea></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>시작과 진행</legend>
+        <label>첫 메시지
+          <textarea id="f_intro" rows="6" placeholder='이야기의 첫 장면. 대사는 한 줄에 이름: "대사" 형식으로 쓰세요.'></textarea>
+          <span class="hint">바꾼 첫 메시지는 '처음부터 다시 시작'할 때 적용됩니다.</span>
+        </label>
+        <label>GM에게 추가 지시
+          <textarea id="f_instructions" rows="4" placeholder="문체, 분위기, 지켜야 할 규칙, 금지 사항 등"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" id="f_trpg"> TRPG 모드 (주사위 판정·HP·전투·아이템)</label>
+      </fieldset>
+
+      <div class="formbar">
+        <button type="button" class="danger hidden" id="deleteBot">챗봇 삭제</button>
+        <button type="button" class="hidden" id="exportBot">백업 파일로 내보내기</button>
+        <span style="flex:1"></span>
+        <button type="submit" class="primary" id="saveBot">저장</button>
+      </div>
+      <div id="formErr" role="alert" style="color:var(--bad)"></div>
+    </form>
+  </div>
+</section>
+
+<!-- 설정 -->
+<section id="settings" class="view">
+  <header>
+    <button class="ghost back" type="button" onclick="location.hash='#/'" aria-label="목록으로">←</button>
+    <h1>설정</h1>
+  </header>
+  <div class="scroll">
+    <form id="settingsForm" style="box-sizing:border-box;padding:14px;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+      <label style="display:flex;flex-direction:column;gap:4px">Gemini API 키
+        <input type="password" id="s_key" autocomplete="off" spellcheck="false" placeholder="AIza...">
+      </label>
+      <div style="font-size:13px;color:var(--dim);line-height:1.6">
+        키는 이 휴대폰 안에만 저장되고, Google(Gemini)에 요청할 때만 쓰입니다.
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Google AI Studio</a>에서 발급할 수 있습니다.
+      </div>
+      <label style="display:flex;flex-direction:column;gap:4px">사용할 모델 (위에서부터 시도, 할당량이 떨어지면 다음 모델)
+        <textarea id="s_models" rows="6" spellcheck="false"></textarea>
+      </label>
+      <button class="primary">저장</button>
+      <div id="settingsMsg" role="status" style="color:var(--accent)"></div>
+    </form>
+  </div>
+</section>
+
+<!-- 대화 -->
+<section id="chat" class="view">
+  <header>
+    <button class="ghost back" type="button" onclick="location.hash='#/'" aria-label="목록으로">←</button>
+    <h1 id="place"></h1>
+    <div id="hpbar" aria-label="체력"><div class="label" id="hpText">HP</div><div class="bar"><div id="hpFill"></div></div></div>
+    <button id="toggleStatus" aria-expanded="false" aria-controls="status">상태</button>
+  </header>
+
+  <section id="status" aria-label="상태">
+    <dl id="statusList"></dl>
+    <h2>호감도</h2>
+    <div id="affinity"></div>
+    <h2>챗봇</h2>
+    <div class="row">
+      <button id="editThis">설정 편집</button>
+      <button id="newGame" class="danger">처음부터 다시 시작</button>
+    </div>
+    <div id="modelInfo" style="color:var(--dim);font-size:12px;margin-top:8px"></div>
+  </section>
+
+  <main id="log" aria-live="polite"></main>
+
+  <div id="editbar"><span>✎ 마지막 메시지 수정 중</span><button class="ghost" id="cancelEdit">취소</button></div>
+  <form id="input">
+    <textarea id="text" rows="1" placeholder="행동이나 대사를 입력하세요" aria-label="입력"></textarea>
+    <button class="primary" id="send">보내기</button>
+  </form>
+</section>
+
+<script src="engine.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const log = $("log");
+const STAT_NAMES = { strength: "힘", dexterity: "민첩", intelligence: "지능", luck: "운" };
+let botId = null;      // 지금 대화 중인 챗봇
+let last = null;       // 서버가 준 마지막 대화 스냅샷
+let busy = false;
+let editing = false;
+
+// ---------- 공통 ----------
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function md(s) {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*\n]+?)\*/g, "$1<i>$2</i>")
+    .replace(/`([^`\n]+)`/g, "<b>$1</b>")
+    .replace(/\n/g, "<br>");
+}
+
+function hue(name) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+
+function initialBox(name, cls, extra = "") {
+  return `<div class="${cls}" style="background:hsl(${hue(name || "?")} 45% 65%);${extra}" aria-hidden="true">${esc([...(name || "?")][0])}</div>`;
+}
+
+function show(view) {
+  for (const id of ["home", "editor", "chat", "settings"]) $(id).classList.toggle("on", id === view);
+}
+
+// ---------- 화면 전환 (#/, #/new, #/edit/<id>, #/chat/<id>, #/settings) ----------
+
+async function router() {
+  const [, page, id] = location.hash.split("/");
+  try {
+    // API 키가 없으면 설정부터
+    if (page === "settings" || !(await getSettings()).apiKey) await openSettings();
+    else if (page === "new") await openEditor(null);
+    else if (page === "edit" && id) await openEditor(id);
+    else if (page === "chat" && id) await openChat(id);
+    else await openHome();
+  } catch (err) {
+    if (err.message !== "login") { alert(err.message); location.hash = "#/"; }
+  }
+}
+window.addEventListener("hashchange", router);
+
+// ---------- 홈 ----------
+
+async function openHome() {
+  const list = await listBots();
+  show("home");
+  document.title = "내 챗봇";
+  $("botList").innerHTML = list.length ? "" :
+    `<div class="empty" style="grid-column:1/-1">아직 챗봇이 없습니다.<br>오른쪽 위 <b>+ 만들기</b>로 첫 챗봇을 만들어 보세요.</div>`;
+  for (const b of list) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      (b.image ? `<img class="cover" src="${esc(b.image)}" alt="">` : initialBox(b.name, "cover")) +
+      `<div class="body"><div class="title">${esc(b.name)}</div><div class="desc">${esc(b.description || "")}</div></div>` +
+      `<div class="foot"><span>${b.trpg ? "🎲 TRPG" : "💬 스토리"}${b.characters.length ? " · " + esc(b.characters.slice(0, 3).map(c => c.name).join(", ")) : ""}</span></div>`;
+    const edit = document.createElement("button");
+    edit.className = "ghost";
+    edit.textContent = "✎";
+    edit.setAttribute("aria-label", `${b.name} 편집`);
+    edit.onclick = e => { e.stopPropagation(); location.hash = `#/edit/${b.id}`; };
+    card.querySelector(".foot").appendChild(edit);
+    card.tabIndex = 0;
+    card.setAttribute("role", "link");
+    card.setAttribute("aria-label", b.name);
+    card.onclick = () => { location.hash = `#/chat/${b.id}`; };
+    card.onkeydown = e => { if (e.key === "Enter") card.onclick(); };
+    $("botList").appendChild(card);
+  }
+}
+
+// ---------- 만들기 / 편집 ----------
+
+let form = null;  // { id, image, characters: [{name, text, image}] } — image는 data URL
+
+function imgSrc(v) { return v || ""; }
+
+// 휴대폰 사진은 크기가 커서, 긴 변 512px JPEG로 줄여서 올린다.
+function pickImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 512 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => reject(new Error("이미지를 읽을 수 없습니다."));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function setCover(v) {
+  form.image = v;
+  $("coverPreview").src = imgSrc(v);
+  $("coverPreview").style.visibility = v ? "visible" : "hidden";
+}
+
+$("coverFile").onchange = async e => {
+  if (e.target.files[0]) setCover(await pickImage(e.target.files[0]));
+  e.target.value = "";
+};
+
+function renderChars() {
+  const box = $("chars");
+  box.innerHTML = "";
+  form.characters.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.className = "char";
+    div.innerHTML = `
+      <div class="imgpick round">
+        <img class="preview" alt="" src="${esc(imgSrc(c.image))}" style="visibility:${c.image ? "visible" : "hidden"}">
+        <div class="row">
+          <button type="button" data-act="pick">이미지</button>
+          <button type="button" class="ghost" data-act="clear">이미지 지우기</button>
+          <input type="file" accept="image/*" class="hidden">
+        </div>
+      </div>
+      <label>이름<input type="text" maxlength="30" value="${esc(c.name)}" data-k="name" placeholder="예: 레온"></label>
+      <label>설정<textarea rows="5" data-k="text" placeholder="성격, 말투, 배경, 목표, 플레이어와의 관계 등">${esc(c.text)}</textarea></label>
+      <div class="row"><button type="button" class="danger" data-act="del">이 인물 삭제</button></div>`;
+    div.querySelector('[data-k="name"]').oninput = e => { c.name = e.target.value; };
+    div.querySelector('[data-k="text"]').oninput = e => { c.text = e.target.value; };
+    const file = div.querySelector("input[type=file]");
+    div.querySelector('[data-act="pick"]').onclick = () => file.click();
+    file.onchange = async () => { if (file.files[0]) { c.image = await pickImage(file.files[0]); renderChars(); } };
+    div.querySelector('[data-act="clear"]').onclick = () => { c.image = null; renderChars(); };
+    div.querySelector('[data-act="del"]').onclick = () => {
+      if (confirm(`'${c.name || "이름 없는 인물"}'을(를) 목록에서 뺄까요? 저장해야 반영됩니다.`)) { form.characters.splice(i, 1); renderChars(); }
+    };
+    box.appendChild(div);
+  });
+}
+
+function addChar() {
+  form.characters.push({ name: "", text: "", image: null });
+  renderChars();
+  const inputs = $("chars").querySelectorAll('[data-k="name"]');
+  inputs[inputs.length - 1].focus();
+}
+
+async function openEditor(id) {
+  const bot = id ? await getBot(id) : {
+    name: "", description: "", image: null, world: "", characters: [], persona: { name: "", text: "" },
+    intro: "", instructions: "", trpg: false, start_location: "",
+  };
+  form = { id, image: bot.image, characters: bot.characters.map(c => ({ ...c })) };
+  show("editor");
+  $("editorTitle").textContent = id ? "챗봇 편집" : "챗봇 만들기";
+  document.title = $("editorTitle").textContent;
+  $("formErr").textContent = "";
+  for (const k of ["name", "description", "world", "start_location", "intro", "instructions"]) $("f_" + k).value = bot[k] || "";
+  $("f_persona_name").value = bot.persona.name || "";
+  $("f_persona_text").value = bot.persona.text || "";
+  $("f_trpg").checked = !!bot.trpg;
+  $("deleteBot").classList.toggle("hidden", !id);
+  $("exportBot").classList.toggle("hidden", !id);
+  setCover(bot.image);
+  renderChars();
+  document.querySelector("#editor .scroll").scrollTop = 0;
+}
+
+$("botForm").onsubmit = async e => {
+  e.preventDefault();
+  $("formErr").textContent = "";
+  const data = {
+    image: form.image,
+    characters: form.characters,
+    persona: { name: $("f_persona_name").value, text: $("f_persona_text").value },
+    trpg: $("f_trpg").checked,
+  };
+  for (const k of ["name", "description", "world", "start_location", "intro", "instructions"]) data[k] = $("f_" + k).value;
+  $("saveBot").disabled = true;
+  try {
+    const savedId = await saveBot(form.id, data);
+    location.replace(`#/chat/${savedId}`);
+  } catch (err) {
+    if (err.message !== "login") $("formErr").textContent = err.message;
+  } finally {
+    $("saveBot").disabled = false;
+  }
+};
+
+$("deleteBot").onclick = async () => {
+  const name = $("f_name").value;
+  if (!confirm(`'${name}' 챗봇을 삭제할까요?\n설정, 대화 기록, 장기 기억이 모두 지워지고 되돌릴 수 없습니다.`)) return;
+  try { await deleteBot(form.id); location.replace("#/"); }
+  catch (err) { if (err.message !== "login") $("formErr").textContent = err.message; }
+};
+
+// ---------- 대화: 텍스트 그리기 ----------
+
+function avatar(name) {
+  const url = last && last.avatars[name];
+  if (url) return `<div class="ava"><img src="${esc(url)}" alt=""></div>`;
+  return initialBox(name, "ava");
+}
+
+// 번호·글머리표로 시작하는 줄("1. 레온: ...")은 대사로 보지 않는다.
+const DIALOGUE = /^\s*\**(?![\d\-•])([^:："*.\[\]\n]{1,20}?)\**\s*[:：]\s*(["“'‘「].*)$/;
+
+// `이름: "대사"` 줄은 캐릭터 말풍선, 나머지는 지문 문단으로.
+function storyHTML(text) {
+  const out = [];
+  let para = [];
+  const flush = () => {
+    if (para.length) out.push(`<p>${md(para.join("\n"))}</p>`);
+    para = [];
+  };
+  for (const line of text.split("\n")) {
+    const m = line.match(DIALOGUE);
+    if (m) {
+      flush();
+      const name = m[1].trim();
+      out.push(`<div class="line">${avatar(name)}<div><div class="name">${esc(name)}</div><div class="say">${md(m[2])}</div></div></div>`);
+    } else if (/^\s*(\*\*\*|---)\s*$/.test(line)) {
+      flush(); out.push("<hr>");
+    } else if (!line.trim()) {
+      flush();
+    } else {
+      para.push(line);
+    }
+  }
+  flush();
+  return out.join("");
+}
+
+// 스트리밍 중에는 <추천> 블록과 그 일부(예: 끝의 "<추")를 숨긴다.
+function visibleText(raw) {
+  const i = raw.indexOf("<추천");
+  if (i >= 0) return raw.slice(0, i);
+  return raw.replace(/<[^>\n]{0,3}$/, "");
+}
+
+function el(cls, html, parent = log) {
+  const div = document.createElement("div");
+  div.className = cls;
+  div.innerHTML = html;
+  parent.appendChild(div);
+  return div;
+}
+
+function scrollDown() { log.scrollTop = log.scrollHeight; }
+
+function button(parent, label, onClick) {
+  const b = document.createElement("button");
+  b.className = "ghost";
+  b.type = "button";
+  b.textContent = label;
+  b.onclick = () => { if (!busy) onClick(); };
+  parent.appendChild(b);
+  return b;
+}
+
+// ---------- 대화: 화면 ----------
+
+function renderState(data) {
+  const state = data.state, p = state.player, trpg = data.bot.trpg;
+  $("place").textContent = data.bot.name + (p.location ? ` · ${p.location}` : "");
+  document.title = data.bot.name;
+  $("hpbar").classList.toggle("hidden", !trpg);
+  if (trpg) {
+    $("hpText").textContent = `HP ${p.hp} / ${p.max_hp}`;
+    const pct = Math.max(0, Math.min(100, p.hp / p.max_hp * 100));
+    $("hpFill").style.width = pct + "%";
+    $("hpFill").style.background = pct > 50 ? "var(--good)" : pct > 20 ? "var(--accent)" : "var(--bad)";
+  }
+
+  let rows = `<dt>나</dt><dd>${esc(p.name || "")}</dd><dt>위치</dt><dd>${esc(p.location || "-")}</dd>`;
+  if (trpg) {
+    const items = p.inventory.map(i => `${esc(i.name)} ×${i.quantity}`).join(", ") || "없음";
+    const stats = Object.entries(p.stats).map(([k, v]) => `${STAT_NAMES[k] || esc(k)} ${v}`).join(" · ");
+    const c = state.combat;
+    const combat = c.active && c.monster ? `${esc(c.monster.name)} (HP ${c.monster.hp}/${c.monster.max_hp})` : "아님";
+    rows += `<dt>능력치</dt><dd>${stats}</dd><dt>소지품</dt><dd>${items}</dd><dt>전투</dt><dd>${combat}</dd>`;
+  }
+  $("statusList").innerHTML = rows;
+
+  const rel = Object.entries(state.relationships || {});
+  $("affinity").innerHTML = rel.length ? rel.map(([name, v]) => {
+    const w = Math.abs(v) / 2, left = v < 0 ? 50 - w : 50;
+    return `<div class="aff"><span>${esc(name)}</span>` +
+      `<div class="bar" style="position:relative"><div style="position:absolute;left:${left}%;width:${w}%;background:${v < 0 ? "var(--bad)" : "var(--accent)"}"></div></div>` +
+      `<span class="num">${v > 0 ? "+" : ""}${v}</span></div>`;
+  }).join("") : `<span style="color:var(--dim)">아직 없음</span>`;
+  $("modelInfo").textContent = `모델 순서: ${data.models.join(" → ")}` + (data.last_model ? ` · 최근 사용: ${data.last_model}` : "");
+}
+
+function renderAll(data, { actions = true } = {}) {
+  last = data;
+  log.innerHTML = "";
+  const t = data.transcript;
+  if (!t.length) el("story", `<p>${esc(data.bot.name)}</p><p><i>첫 행동이나 대사를 입력해 이야기를 시작하세요.</i></p>`);
+
+  const lastPlayer = t.map(m => m.role).lastIndexOf("player");
+  const lastGM = t.map(m => m.role).lastIndexOf("gm");
+  t.forEach((m, i) => {
+    if (m.role === "player") {
+      el("player", esc(m.text).replace(/\n/g, "<br>"));
+      if (actions && i === lastPlayer && data.can_undo) {
+        const a = el("actions player-actions", "");
+        button(a, "✎ 수정", () => startEdit(m.text));
+      }
+    } else if (m.role === "tool") {
+      el("tool", "🎲 " + esc(m.text));
+    } else {
+      el("story", storyHTML(m.text));
+      if (actions && i === lastGM && i > lastPlayer) {
+        if (data.can_undo) {
+          const a = el("actions", "");
+          button(a, "↻ 다시 생성", () => run("regenerate"));
+          button(a, "↶ 되돌리기", undo);
+        }
+        if (m.suggestions && m.suggestions.length) {
+          const chips = el("chips", "");
+          for (const s of m.suggestions) {
+            const b = button(chips, s, () => { $("text").value = s; autosize(); $("text").focus(); });
+            b.className = "";
+          }
+        }
+      }
+    }
+  });
+  renderState(data);
+  scrollDown();
+}
+
+let game = null;      // 지금 대화 중인 Game
+let avatarUrls = {};  // 캐릭터 이름 → 이미지 blob URL (긴 data URL을 화면에 반복해서 넣지 않도록)
+
+function snapshot() {
+  return {
+    bot: { id: game.id, name: game.bot.name, trpg: game.bot.trpg, persona: game.bot.persona.name },
+    state: game.state,
+    transcript: game.transcript(),
+    can_undo: game.checkpoints.length > 0,
+    avatars: avatarUrls,
+    models: game.settings.models,
+    last_model: game.lastModel,
+  };
+}
+
+async function openChat(id) {
+  if (!game || game.id !== id || !busy) game = await Game.load(id);
+  for (const url of Object.values(avatarUrls)) URL.revokeObjectURL(url);
+  avatarUrls = {};
+  for (const c of game.bot.characters) {
+    if (c.image) avatarUrls[c.name] = URL.createObjectURL(await (await fetch(c.image)).blob());
+  }
+  const data = snapshot();
+  botId = id;
+  setEdit(false);
+  $("text").value = ""; autosize();
+  $("status").classList.remove("open");
+  show("chat");
+  renderAll(data);
+}
+
+function setBusy(on) {
+  busy = on;
+  $("send").disabled = on;
+  for (const b of log.querySelectorAll(".actions button, .chips button")) b.disabled = on;
+}
+
+// kind: "turn" | "regenerate" | "edit"
+async function run(kind, text = "") {
+  if (busy || !last) return;
+  const id = botId;
+  setBusy(true);
+
+  // 화면에서 다시 쓸 부분을 미리 지운다.
+  const t = last.transcript.slice();
+  const cut = t.map(m => m.role).lastIndexOf("player");
+  if (kind !== "turn" && cut >= 0) {
+    const kept = t.slice(0, cut);
+    kept.push({ role: "player", text: kind === "edit" ? text : t[cut].text });
+    renderAll({ ...last, transcript: kept }, { actions: false });
+  } else {
+    renderAll({ ...last, transcript: [...t, { role: "player", text }] }, { actions: false });
+  }
+
+  let story = el("story dots", "");
+  let raw = "", finished = false, frame = 0;
+  scrollDown();
+
+  const paint = () => {
+    frame = 0;
+    story.classList.toggle("dots", !visibleText(raw).trim());
+    story.innerHTML = storyHTML(visibleText(raw));
+    scrollDown();
+  };
+
+  const g = game;
+  const events = kind === "turn" ? g.turn(text) : g.redo(kind === "edit" ? text : null);
+  try {
+    for await (const ev of events) {
+      if (botId !== id) continue;  // 그사이 다른 챗봇으로 옮겼으면 그리지 않는다. (턴은 끝까지 처리해서 저장)
+      if (ev.type === "text") {
+        raw += ev.text;
+        if (!frame) frame = requestAnimationFrame(paint);
+      } else if (ev.type === "tool") {
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
+        if (visibleText(raw).trim()) {
+          // 도구 호출 전에 나온 서술은 그대로 두고, 이후 서술은 새 블록에 이어 쓴다.
+          paint();
+          el("tool", "🎲 " + esc(ev.text));
+          story = el("story dots", "");
+          raw = "";
+        } else {
+          log.insertBefore(el("tool", "🎲 " + esc(ev.text)), story);
+        }
+        scrollDown();
+      } else if (ev.type === "done") {
+        finished = true;
+        renderAll(snapshot());
+        setBusy(false);
+      } else if (ev.type === "memory") {
+        el("tool", "📜 " + esc(ev.text));
+        scrollDown();
+      }
+    }
+    if (!finished && botId === id) renderAll(snapshot());
+  } catch (err) {
+    if (botId !== id) return;
+    renderAll(snapshot());
+    el("error", esc(err.message));
+    scrollDown();
+    if (kind !== "regenerate") { $("text").value = text; autosize(); }
+    if (kind === "edit") setEdit(true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function undo() {
+  setBusy(true);
+  try {
+    const undone = await game.undo();
+    renderAll(snapshot());
+    if (undone) { $("text").value = undone; autosize(); }
+  } catch (err) {
+    if (err.message !== "login") el("error", esc(err.message));
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setEdit(on) {
+  editing = on;
+  $("editbar").classList.toggle("on", on);
+}
+
+function startEdit(text) {
+  setEdit(true);
+  $("text").value = text;
+  autosize();
+  $("text").focus();
+}
+
+$("input").onsubmit = e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || busy) return;
+  $("text").value = ""; autosize();
+  const kind = editing ? "edit" : "turn";
+  setEdit(false);
+  run(kind, text);
+};
+
+$("cancelEdit").onclick = () => { setEdit(false); $("text").value = ""; autosize(); };
+
+// 데스크톱에서는 Enter로 전송, Shift+Enter로 줄바꿈. 휴대폰은 보내기 버튼.
+$("text").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) {
+    e.preventDefault(); $("input").requestSubmit();
+  }
+});
+function autosize() {
+  const t = $("text");
+  t.style.height = "auto";
+  // 화면에 안 보일 때는 높이를 잴 수 없으니 기본 높이로 둔다.
+  if (t.value && t.scrollHeight) t.style.height = t.scrollHeight + "px";
+}
+$("text").addEventListener("input", autosize);
+
+$("toggleStatus").onclick = () => {
+  const open = $("status").classList.toggle("open");
+  $("toggleStatus").setAttribute("aria-expanded", open);
+};
+
+$("editThis").onclick = () => { location.hash = `#/edit/${botId}`; };
+
+$("newGame").onclick = async () => {
+  if (busy || !confirm("처음부터 다시 시작할까요? 이 챗봇의 대화 기록, 상태, 장기 기억이 모두 지워집니다.")) return;
+  try { await game.newGame(); renderAll(snapshot()); $("status").classList.remove("open"); }
+  catch (err) { if (err.message !== "login") alert(err.message); }
+};
+
+// ---------- 설정 ----------
+
+async function openSettings() {
+  const s = await getSettings();
+  show("settings");
+  document.title = "설정";
+  $("s_key").value = s.apiKey;
+  $("s_models").value = s.models.join("\n");
+  $("settingsMsg").textContent = s.apiKey ? "" : "처음 쓰는 기기입니다. Gemini API 키를 입력하세요.";
+}
+
+$("settingsForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!$("s_key").value.trim()) { $("settingsMsg").textContent = "API 키를 입력하세요."; return; }
+  await saveSettings({ apiKey: $("s_key").value, models: $("s_models").value });
+  if (game) game.settings = await getSettings();
+  if (location.hash === "#/") router();
+  else location.hash = "#/";
+};
+
+// ---------- 백업 내보내기 / 가져오기 ----------
+
+$("exportBot").onclick = async () => {
+  const data = await exportBot(form.id);
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${data.bot.name.replace(/[\\/:*?"<>|]/g, "_")}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+
+$("importFile").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const id = await importBot(JSON.parse(await file.text()));
+    location.hash = `#/chat/${id}`;
+  } catch (err) {
+    alert("가져오기 실패: " + err.message);
+  }
+};
+
+// ---------- 시작 ----------
+
+// 저장 공간이 부족할 때 브라우저가 데이터를 지우지 않도록 요청한다.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+router();
+</script>
+</body>
+</html>
