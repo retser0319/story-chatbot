@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.style.fontSize = (localStorage.getItem("fontScale") || "112.5") + "%";</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141210">
 <!-- 홈 화면에 추가하면 주소창 없는 앱처럼 열린다 -->
@@ -20,21 +21,21 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font: 16px/1.75 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+    font: 1rem/1.75 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
     border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 40px; }
   button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); color: #141210; border-color: var(--accent); font-weight: 700; }
   button.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
-  button.ghost { background: transparent; border-color: transparent; color: var(--dim); font-size: 14px; padding: 4px 8px; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--dim); font-size: 0.875rem; padding: 4px 8px; }
   button.ghost:not(:disabled):hover { color: var(--text); }
   .view { display: none; flex: 1; flex-direction: column; min-height: 0; }
   .view.on { display: flex; }
 
   header { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
     padding-top: max(8px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 17px; margin: 0; flex: 1; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header h1 { font-size: 1.0625rem; margin: 0; flex: 1; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header .back { min-width: 40px; padding: 4px 8px; }
   .scroll { flex: 1; overflow-y: auto; }
 
@@ -43,20 +44,20 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
     display: flex; flex-direction: column; cursor: pointer; text-align: left; padding: 0; }
   .card .cover { aspect-ratio: 1; width: 100%; object-fit: cover; display: grid; place-items: center;
-    font-size: 48px; font-weight: 700; color: #141210; }
+    font-size: 3rem; font-weight: 700; color: #141210; }
   .card .body { padding: 8px 10px 4px; flex: 1; }
   .card .title { font-weight: 700; line-height: 1.4; }
-  .card .desc { font-size: 13px; color: var(--dim); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .card .foot { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 4px 10px; font-size: 12px; color: var(--dim); }
+  .card .desc { font-size: 0.8125rem; color: var(--dim); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .foot { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 4px 10px; font-size: 0.75rem; color: var(--dim); }
   .empty { padding: 40px 20px; text-align: center; color: var(--dim); }
 
   /* 편집 화면 */
   #botForm { padding: 14px; max-width: 720px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
   #botForm fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
   #botForm legend { color: var(--accent); font-weight: 700; padding: 0 6px; }
-  #botForm label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--narr); }
-  #botForm .hint { font-size: 12px; color: var(--dim); line-height: 1.5; }
-  input[type=text], input[type=password], textarea { font: inherit; font-size: 16px; line-height: 1.5; color: var(--text);
+  #botForm label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; color: var(--narr); }
+  #botForm .hint { font-size: 0.75rem; color: var(--dim); line-height: 1.5; }
+  input[type=text], input[type=password], textarea { font: inherit; font-size: 1rem; line-height: 1.5; color: var(--text);
     background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%; }
   #botForm textarea { resize: vertical; min-height: 90px; }
   input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -72,11 +73,11 @@
   #hpbar { width: 110px; }
   .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
   .bar > div { height: 100%; transition: width .3s; }
-  #hpbar .label { font-size: 12px; color: var(--dim); line-height: 1.4; }
+  #hpbar .label { font-size: 0.75rem; color: var(--dim); line-height: 1.4; }
   #status { display: none; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
-    font-size: 14px; max-height: 55vh; overflow-y: auto; }
+    font-size: 0.875rem; max-height: 55vh; overflow-y: auto; }
   #status.open { display: block; }
-  #status h2 { font-size: 13px; color: var(--dim); margin: 10px 0 4px; font-weight: 600; }
+  #status h2 { font-size: 0.8125rem; color: var(--dim); margin: 10px 0 4px; font-weight: 600; }
   #status dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
   #status dt { color: var(--dim); }
   #status dd { margin: 0; }
@@ -96,21 +97,21 @@
   .ava { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
     font-weight: 700; color: #141210; overflow: hidden; }
   .ava img { width: 100%; height: 100%; object-fit: cover; }
-  .line .name { font-size: 13px; color: var(--accent); font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
+  .line .name { font-size: 0.8125rem; color: var(--accent); font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
   .line .say { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px;
     border-radius: 4px 14px 14px 14px; color: var(--text); }
-  .tool { font-size: 13px; color: var(--dim); border-left: 2px solid var(--accent); padding: 0 8px; line-height: 1.5; }
-  .error { align-self: center; border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 6px 12px; font-size: 14px; }
+  .tool { font-size: 0.8125rem; color: var(--dim); border-left: 2px solid var(--accent); padding: 0 8px; line-height: 1.5; }
+  .error { align-self: center; border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 6px 12px; font-size: 0.875rem; }
   .actions { display: flex; gap: 2px; margin-top: -6px; flex-wrap: wrap; }
   .player-actions { align-self: flex-end; margin-top: -10px; }
   .chips { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-  .chips button { text-align: left; font-size: 14px; border-radius: 16px; padding: 6px 14px; min-height: 36px;
+  .chips button { text-align: left; font-size: 0.875rem; border-radius: 16px; padding: 6px 14px; min-height: 36px;
     border-color: var(--accent); color: var(--accent); background: transparent; line-height: 1.4; }
-  .dots::after { content: "…"; animation: blink 1s infinite; color: var(--dim); font-size: 22px; }
+  .dots::after { content: "…"; animation: blink 1s infinite; color: var(--dim); font-size: 1.375rem; }
   @keyframes blink { 50% { opacity: .2; } }
 
   #editbar { display: none; align-items: center; justify-content: space-between; padding: 4px 12px;
-    background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; color: var(--accent); }
+    background: var(--panel); border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--accent); }
   #editbar.on { display: flex; }
   form#input { display: flex; gap: 8px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
     background: var(--panel); border-top: 1px solid var(--line); }
@@ -212,12 +213,20 @@
       <label style="display:flex;flex-direction:column;gap:4px">Gemini API 키
         <input type="password" id="s_key" autocomplete="off" spellcheck="false" placeholder="AIza...">
       </label>
-      <div style="font-size:13px;color:var(--dim);line-height:1.6">
+      <div style="font-size:0.8125rem;color:var(--dim);line-height:1.6">
         키는 이 휴대폰 안에만 저장되고, Google(Gemini)에 요청할 때만 쓰입니다.
         <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Google AI Studio</a>에서 발급할 수 있습니다.
       </div>
       <label style="display:flex;flex-direction:column;gap:4px">사용할 모델 (위에서부터 시도, 할당량이 떨어지면 다음 모델)
         <textarea id="s_models" rows="6" spellcheck="false"></textarea>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">글자 크기
+        <select id="s_font" style="font:inherit;padding:8px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px">
+          <option value="100">보통</option>
+          <option value="112.5">크게</option>
+          <option value="125">더 크게</option>
+          <option value="140">아주 크게</option>
+        </select>
       </label>
       <button class="primary">저장</button>
       <div id="settingsMsg" role="status" style="color:var(--accent)"></div>
@@ -243,7 +252,7 @@
       <button id="editThis">설정 편집</button>
       <button id="newGame" class="danger">처음부터 다시 시작</button>
     </div>
-    <div id="modelInfo" style="color:var(--dim);font-size:12px;margin-top:8px"></div>
+    <div id="modelInfo" style="color:var(--dim);font-size:0.75rem;margin-top:8px"></div>
   </section>
 
   <main id="log" aria-live="polite"></main>
@@ -778,13 +787,18 @@ async function openSettings() {
   document.title = "설정";
   $("s_key").value = s.apiKey;
   $("s_models").value = s.models.join("\n");
+  $("s_font").value = localStorage.getItem("fontScale") || "112.5";
   $("settingsMsg").textContent = s.apiKey ? "" : "처음 쓰는 기기입니다. Gemini API 키를 입력하세요.";
 }
+
+// 고른 크기를 바로 미리 보여준다 (저장해야 유지)
+$("s_font").onchange = () => { document.documentElement.style.fontSize = $("s_font").value + "%"; };
 
 $("settingsForm").onsubmit = async e => {
   e.preventDefault();
   if (!$("s_key").value.trim()) { $("settingsMsg").textContent = "API 키를 입력하세요."; return; }
   await saveSettings({ apiKey: $("s_key").value, models: $("s_models").value });
+  localStorage.setItem("fontScale", $("s_font").value);
   if (game) game.settings = await getSettings();
   if (location.hash === "#/") router();
   else location.hash = "#/";
