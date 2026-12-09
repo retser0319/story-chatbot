@@ -255,6 +255,7 @@ addEventListener("resize", fitScreen);
       </label>
       <button class="primary">저장</button>
       <div id="settingsMsg" role="status" style="color:var(--accent)"></div>
+      <div style="color:var(--dim);font-size:0.75rem">앱 버전 <span id="appVersion"></span></div>
     </form>
   </div>
 </section>
@@ -813,6 +814,7 @@ async function openSettings() {
   $("s_key").value = s.apiKey;
   $("s_models").value = s.models.join("\n");
   $("s_font").value = localStorage.getItem("fontScale") || "112.5";
+  $("appVersion").textContent = APP_VERSION;
   $("settingsMsg").textContent = s.apiKey ? "" : "처음 쓰는 기기입니다. Gemini API 키를 입력하세요.";
 }
 

@@ -3,6 +3,8 @@
 
 "use strict";
 
+const APP_VERSION = "2026-12-10.3";  // 설정 화면에 표시. 고칠 때마다 올린다.
+
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODELS = [
   "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.5-flash",
