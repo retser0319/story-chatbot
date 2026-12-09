@@ -120,15 +120,49 @@ async function exportBot(id) {
 
 // 붙여 넣은 글이나 파일 내용을 가져오기 데이터로 바꾼다.
 // AI가 앞뒤에 설명·```를 붙였거나, 백업 형식 없이 챗봇 설정만 준 경우도 받아들인다.
+// 문자열 안의 이스케이프 안 된 " 와 줄바꿈을 고친다.
+// 문자열 안에서 " 를 만나면, 뒤에 : } ] 가 오거나 `, "키":` / `, {` 가 올 때만 문자열의 끝으로 본다.
+function repairJson(s) {
+  let out = "", inStr = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (!inStr) {
+      if (c === '"') inStr = true;
+      out += c;
+      continue;
+    }
+    if (c === "\\") { out += c + (s[i + 1] ?? ""); i++; continue; }
+    if (c === "\n") { out += "\\n"; continue; }
+    if (c === "\r") continue;
+    if (c === '"') {
+      const rest = s.slice(i + 1);
+      if (/^\s*([:}\]]|$)/.test(rest) || /^\s*,\s*("[^"\n]*"\s*:|[{\[])/.test(rest)) {
+        inStr = false;
+        out += c;
+      } else {
+        out += '\\"';
+      }
+      continue;
+    }
+    out += c;
+  }
+  return out;
+}
+
 function parseImport(text) {
   const start = text.indexOf("{"), end = text.lastIndexOf("}");
   if (start < 0) throw new Error("{ 로 시작하는 JSON을 찾지 못했습니다.");
   if (end < start) throw new Error("JSON이 중간에 끊겼습니다. 끝의 } 까지 전부 복사했는지 확인하세요.");
+  const json = text.slice(start, end + 1);
   let data;
   try {
-    data = JSON.parse(text.slice(start, end + 1));
+    data = JSON.parse(json);
   } catch (e) {
-    throw new Error("JSON 형식이 깨져 있습니다. 전체를 빠짐없이 복사했는지 확인하세요. (" + e.message + ")");
+    try {
+      data = JSON.parse(repairJson(json));  // AI가 글 안의 "대사" 따옴표를 \" 로 안 바꾼 경우
+    } catch {
+      throw new Error("JSON 형식이 깨져 있습니다. 전체를 빠짐없이 복사했는지 확인하세요. (" + e.message + ")");
+    }
   }
   if (data && !data.format && data.bot) data.format = "story-chatbot-v1";
   if (data && !data.format && !data.bot && data.name) data = { format: "story-chatbot-v1", bot: data, save: null };
