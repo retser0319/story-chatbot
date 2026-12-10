@@ -3,7 +3,7 @@
 
 "use strict";
 
-const APP_VERSION = "2026-12-10.5";  // 설정 화면에 표시. 고칠 때마다 올린다.
+const APP_VERSION = "2026-12-10.6";  // 설정 화면에 표시. 고칠 때마다 올린다.
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODELS = [

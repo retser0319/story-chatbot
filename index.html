@@ -298,6 +298,7 @@ const STAT_NAMES = { strength: "힘", dexterity: "민첩", intelligence: "지능
 let botId = null;      // 지금 대화 중인 챗봇
 let last = null;       // 서버가 준 마지막 대화 스냅샷
 let busy = false;
+let liveRun = null;    // 진행 중인 턴 { id, g, live }: 나갔다 들어와도 이어서 보여주려고
 let editing = false;
 
 // ---------- 공통 ----------
@@ -650,7 +651,8 @@ function snapshot() {
 }
 
 async function openChat(id) {
-  if (!game || game.id !== id || !busy) game = await Game.load(id);
+  const running = liveRun && liveRun.id === id;
+  game = running ? liveRun.g : await Game.load(id);
   for (const url of Object.values(avatarUrls)) URL.revokeObjectURL(url);
   avatarUrls = {};
   for (const c of game.bot.characters) {
@@ -662,7 +664,16 @@ async function openChat(id) {
   $("text").value = ""; autosize();
   $("status").classList.remove("open");
   show("chat");
-  renderAll(data);
+  if (running) {
+    // 답을 받는 중: 마지막 플레이어 입력까지만 그리고, 받고 있는 답(live)을 다시 붙인다.
+    const cut = data.transcript.map(m => m.role).lastIndexOf("player");
+    renderAll({ ...data, transcript: data.transcript.slice(0, cut + 1) }, { actions: false });
+    log.appendChild(liveRun.live);
+    setBusy(true);
+    scrollDown();
+  } else {
+    renderAll(data);
+  }
 }
 
 function setBusy(on) {
@@ -688,7 +699,10 @@ async function run(kind, text = "") {
     renderAll({ ...last, transcript: [...t, { role: "player", text }] }, { actions: false });
   }
 
-  let story = el("story dots", "");
+  // 받는 답은 live 안에 쌓는다. 다른 화면에 가 있어도 계속 쌓이고, 돌아오면 다시 붙인다.
+  const live = el("", "");
+  live.style.display = "contents";
+  let story = el("story dots", "", live);
   let raw = "", finished = false, frame = 0;
   scrollDown();
 
@@ -700,10 +714,10 @@ async function run(kind, text = "") {
   };
 
   const g = game;
+  liveRun = { id, g, live };
   const events = kind === "turn" ? g.turn(text) : g.redo(kind === "edit" ? text : null);
   try {
     for await (const ev of events) {
-      if (botId !== id) continue;  // 그사이 다른 챗봇으로 옮겼으면 그리지 않는다. (턴은 끝까지 처리해서 저장)
       if (ev.type === "text") {
         raw += ev.text;
         if (!frame) frame = requestAnimationFrame(paint);
@@ -712,18 +726,19 @@ async function run(kind, text = "") {
         if (visibleText(raw).trim()) {
           // 도구 호출 전에 나온 서술은 그대로 두고, 이후 서술은 새 블록에 이어 쓴다.
           paint();
-          el("tool", "🎲 " + esc(ev.text));
-          story = el("story dots", "");
+          el("tool", "🎲 " + esc(ev.text), live);
+          story = el("story dots", "", live);
           raw = "";
         } else {
-          log.insertBefore(el("tool", "🎲 " + esc(ev.text)), story);
+          live.insertBefore(el("tool", "🎲 " + esc(ev.text), live), story);
         }
         scrollDown();
       } else if (ev.type === "done") {
         finished = true;
-        renderAll(snapshot());
+        liveRun = null;
+        if (botId === id) renderAll(snapshot());  // 다른 챗봇을 보고 있으면 그 화면은 건드리지 않는다
         setBusy(false);
-      } else if (ev.type === "memory") {
+      } else if (ev.type === "memory" && botId === id) {
         el("tool", "📜 " + esc(ev.text));
         scrollDown();
       }
@@ -737,6 +752,7 @@ async function run(kind, text = "") {
     if (kind !== "regenerate") { $("text").value = text; autosize(); }
     if (kind === "edit") setEdit(true);
   } finally {
+    liveRun = null;
     setBusy(false);
   }
 }
