@@ -3,7 +3,7 @@
 
 "use strict";
 
-const APP_VERSION = "2026-12-10.4";  // 설정 화면에 표시. 고칠 때마다 올린다.
+const APP_VERSION = "2026-12-10.5";  // 설정 화면에 표시. 고칠 때마다 올린다.
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODELS = [
@@ -13,7 +13,8 @@ const DEFAULT_MODELS = [
 const RECENT_TURNS = 15;      // Gemini에 보낼 최근 플레이어 턴 수 (오래된 내용은 장기 기억이 대신)
 const MAX_TOOL_ROUNDS = 10;   // 한 턴의 도구 호출 반복 제한
 const MAX_CHECKPOINTS = 30;   // 되돌리기 보관 턴 수
-const FIRST_CHUNK_TIMEOUT = 120000;  // 응답이 멈춘 모델은 다음 모델로 넘어간다
+const FIRST_CHUNK_TIMEOUT = 90000;   // 마지막으로 시도하는 모델은 이만큼 기다린다
+const QUICK_TIMEOUT = 25000;         // 그 전 모델은 이 안에 글을 쓰기 시작하지 않으면 다음 모델로
 const IDLE_TIMEOUT = 90000;
 
 const EMPTY_MEMORY = "[중요 사건]\n[등장인물 관계]\n[플레이어가 알고 있는 정보]\n[플레이어의 주요 선택]\n[진행 중인 사건]";
@@ -397,7 +398,8 @@ async function errorMessage(res) {
 const COOLDOWN_MS = 5 * 60 * 1000;
 const cooldownUntil = new Map();
 
-async function requestWithFallback(game, path, body) {
+// stream이면 첫 응답 조각까지 받아야 성공으로 본다 (요청만 받고 멈춘 모델도 넘긴다).
+async function requestWithFallback(game, path, body, stream = false) {
   const { apiKey, models } = game.settings;
   if (!apiKey) throw new Error("설정에서 Gemini API 키를 먼저 입력하세요.");
   const now = Date.now();
@@ -405,9 +407,10 @@ async function requestWithFallback(game, path, body) {
   // 쉬는 중인 모델은 맨 뒤로 (다른 모델이 다 실패하면 그래도 시도한다)
   const order = [...models.filter(m => !resting(m)), ...models.filter(resting)];
   let lastError;
-  for (const model of order) {
+  for (const [i, model] of order.entries()) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), FIRST_CHUNK_TIMEOUT);
+    const last = i === order.length - 1;
+    const timer = setTimeout(() => ctrl.abort(), stream && !last ? QUICK_TIMEOUT : FIRST_CHUNK_TIMEOUT);
     try {
       const res = await fetch(`${API}/${model}:${path}`, {
         method: "POST",
@@ -416,9 +419,15 @@ async function requestWithFallback(game, path, body) {
         signal: ctrl.signal,
       });
       if (res.ok) {
+        let reader, first;
+        if (stream) {
+          reader = res.body.getReader();
+          first = await reader.read();  // 시간 안에 안 오면 AbortError로 아래에서 다음 모델로
+          clearTimeout(timer);
+        }
         cooldownUntil.delete(model);
         game.lastModel = model;
-        return { res, ctrl, timer };
+        return { res, ctrl, timer, reader, first };
       }
       clearTimeout(timer);
       const msg = `${model}: ${res.status} ${await errorMessage(res)}`;
@@ -439,15 +448,14 @@ async function requestWithFallback(game, path, body) {
 
 // SSE 스트림을 응답 조각(JSON) 단위로 내보낸다.
 async function* streamChunks(game, body) {
-  const { res, ctrl, timer: firstTimer } = await requestWithFallback(game, "streamGenerateContent?alt=sse", body);
-  clearTimeout(firstTimer);
-  const reader = res.body.getReader();
+  const { ctrl, reader, first } = await requestWithFallback(game, "streamGenerateContent?alt=sse", body, true);
   const dec = new TextDecoder();
-  let buf = "", timer;
+  let buf = "", timer, pending = first;
   try {
     for (;;) {
       timer = setTimeout(() => ctrl.abort(), IDLE_TIMEOUT);
-      const { value, done } = await reader.read();
+      const { value, done } = pending || await reader.read();
+      pending = null;
       clearTimeout(timer);
       if (done) break;
       buf += dec.decode(value, { stream: true }).replace(/\r\n/g, "\n");
