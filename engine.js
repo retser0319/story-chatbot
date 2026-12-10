@@ -3,7 +3,7 @@
 
 "use strict";
 
-const APP_VERSION = "2026-12-10.3";  // 설정 화면에 표시. 고칠 때마다 올린다.
+const APP_VERSION = "2026-12-10.4";  // 설정 화면에 표시. 고칠 때마다 올린다.
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODELS = [
@@ -393,11 +393,19 @@ async function errorMessage(res) {
 }
 
 // 할당량 초과(429)·없는 모델(404)·과부하(5xx)·시간 초과·연결 실패면 다음 모델로.
+// 실패한 모델은 잠시 건너뛴다. 매 턴 바쁜 모델부터 다시 기다리지 않게.
+const COOLDOWN_MS = 5 * 60 * 1000;
+const cooldownUntil = new Map();
+
 async function requestWithFallback(game, path, body) {
   const { apiKey, models } = game.settings;
   if (!apiKey) throw new Error("설정에서 Gemini API 키를 먼저 입력하세요.");
+  const now = Date.now();
+  const resting = m => (cooldownUntil.get(m) || 0) > now;
+  // 쉬는 중인 모델은 맨 뒤로 (다른 모델이 다 실패하면 그래도 시도한다)
+  const order = [...models.filter(m => !resting(m)), ...models.filter(resting)];
   let lastError;
-  for (const model of models) {
+  for (const model of order) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), FIRST_CHUNK_TIMEOUT);
     try {
@@ -408,16 +416,21 @@ async function requestWithFallback(game, path, body) {
         signal: ctrl.signal,
       });
       if (res.ok) {
+        cooldownUntil.delete(model);
         game.lastModel = model;
         return { res, ctrl, timer };
       }
       clearTimeout(timer);
       const msg = `${model}: ${res.status} ${await errorMessage(res)}`;
-      if (res.status === 429 || res.status === 404 || res.status >= 500) { lastError = msg; continue; }
+      if (res.status === 429 || res.status === 404 || res.status >= 500) { lastError = msg; cooldownUntil.set(model, Date.now() + COOLDOWN_MS); continue; }
       throw new Error(msg);
     } catch (e) {
       clearTimeout(timer);
-      if (e.name === "AbortError" || e instanceof TypeError) { lastError = `${model}: ${e.name === "AbortError" ? "시간 초과" : "연결 실패"}`; continue; }
+      if (e.name === "AbortError" || e instanceof TypeError) {
+        lastError = `${model}: ${e.name === "AbortError" ? "시간 초과" : "연결 실패"}`;
+        cooldownUntil.set(model, Date.now() + COOLDOWN_MS);
+        continue;
+      }
       throw e;
     }
   }
@@ -460,6 +473,7 @@ async function* streamChunks(game, body) {
 async function generateText(game, prompt) {
   const { res, timer } = await requestWithFallback(game, "generateContent", {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
   });
   try {
     const json = await res.json();
@@ -588,7 +602,8 @@ ${JSON.stringify(state, null, 2)}
       contents,
       systemInstruction: { parts: [{ text: this.systemInstruction() }] },
       tools: [{ functionDeclarations: this.bot.trpg ? GAME_TOOLS : [AFFINITY_TOOL] }],
-      generationConfig: { temperature: 1.0, maxOutputTokens: 10000 },
+      // 생각을 줄이면 첫 글자가 몇 초 빨리 나온다 (모든 기본 모델이 받는 설정)
+      generationConfig: { temperature: 1.0, maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: "low" } },
     };
   }
 
