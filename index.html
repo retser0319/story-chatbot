@@ -537,7 +537,7 @@ function storyHTML(text) {
 
 // 스트리밍 중에는 <추천> 블록과 그 일부(예: 끝의 "<추")를 숨긴다.
 function visibleText(raw) {
-  const i = raw.indexOf("<추천");
+  const i = suggestionStart(raw);
   if (i >= 0) return raw.slice(0, i);
   return raw.replace(/<[^>\n]{0,3}$/, "");
 }
@@ -721,6 +721,9 @@ async function run(kind, text = "") {
       if (ev.type === "text") {
         raw += ev.text;
         if (!frame) frame = requestAnimationFrame(paint);
+      } else if (ev.type === "retry") {
+        raw = "";
+        paint();
       } else if (ev.type === "tool") {
         if (frame) { cancelAnimationFrame(frame); frame = 0; }
         if (visibleText(raw).trim()) {

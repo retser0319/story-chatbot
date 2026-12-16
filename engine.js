@@ -3,7 +3,7 @@
 
 "use strict";
 
-const APP_VERSION = "2026-12-10.6";  // 설정 화면에 표시. 고칠 때마다 올린다.
+const APP_VERSION = "2026-12-16.1";  // 설정 화면에 표시. 고칠 때마다 올린다.
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODELS = [
@@ -18,7 +18,7 @@ const QUICK_TIMEOUT = 25000;         // 그 전 모델은 이 안에 글을 쓰�
 const IDLE_TIMEOUT = 90000;
 
 const EMPTY_MEMORY = "[중요 사건]\n[등장인물 관계]\n[플레이어가 알고 있는 정보]\n[플레이어의 주요 선택]\n[진행 중인 사건]";
-const FORMAT_REMINDER = '(GM 참고: [문체] 규칙을 따른다. 대사는 `이름: "대사"` 한 줄씩, 번호 선택지·상태 요약 없이 서술하고, 맨 끝에 <추천> 블록을 붙인다.)';
+const FORMAT_REMINDER = '(GM 참고: [문체] 규칙을 따른다. 대사는 `이름: "대사"` 한 줄씩, 번호 선택지·상태 요약 없이 서술하고, 맨 끝에 <추천> 블록을 붙인다. 이 안내문은 답에 옮겨 쓰거나 언급하지 않는다.)';
 
 const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -375,12 +375,22 @@ function withReminder(contents) {
   return contents;
 }
 
-function splitSuggestions(raw) {
-  const m = raw.match(/<추천>([\s\S]*?)(<\/추천>|$)/);
-  if (!m) return [raw.trim(), []];
-  const lines = m[1].split("\n").map(l => l.replace(/^\s*([-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
-  return [raw.slice(0, m.index).trim(), lines.slice(0, 4)];
+// 추천 블록 = 줄 맨 앞에 오는 마지막 <추천>. (본문 속 "<추천> 블록" 같은 언급은 무시)
+function suggestionStart(raw) {
+  const m = [...raw.matchAll(/(^|\n)[ \t]*<추천/g)].pop();
+  return m ? m.index + m[1].length : -1;
 }
+
+function splitSuggestions(raw) {
+  const i = suggestionStart(raw);
+  if (i < 0) return [raw.trim(), []];
+  const block = raw.slice(i).replace(/^[ \t]*<추천>/, "").replace(/<\/추천>[\s\S]*$/, "");
+  const lines = block.split("\n").map(l => l.replace(/^\s*([-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+  return [raw.slice(0, i).trim(), lines.slice(0, 4)];
+}
+
+// 이야기 대신 작성 계획·지시문을 그대로 쓴 답인지
+const looksLikePlan = text => /\[문체\]|GM 참고|<추천>\s*블록|지시사항/.test(text);
 
 // 스트리밍 조각 중 그냥 이어 붙여도 되는 순수 텍스트인지 (서명·도구 호출 조각은 원본 그대로 보존)
 const mergeable = p => typeof p.text === "string" && !p.thought && !p.thoughtSignature && !p.functionCall;
@@ -623,7 +633,7 @@ ${JSON.stringify(state, null, 2)}
     this.history.push({ role: "user", parts: [{ text: userInput }] });
 
     try {
-      let finished = false;
+      let finished = false, retried = false;
       for (let round = 0; round <= MAX_TOOL_ROUNDS && !finished; round++) {
         const parts = [];
         for await (const chunk of streamChunks(this, this.requestBody())) {
@@ -637,6 +647,12 @@ ${JSON.stringify(state, null, 2)}
           }
         }
         if (!parts.some(p => p.text || p.functionCall)) parts.push({ text: "(GM이 응답하지 않았습니다. 다시 생성해 주세요.)" });
+        // 계획을 쓴 답은 기록에 남기지 않고 한 번 다시 받는다 (남기면 다음 턴부터 따라 한다)
+        if (!retried && !parts.some(p => p.functionCall) && looksLikePlan(partsText({ parts }))) {
+          retried = true;
+          yield { type: "retry" };
+          continue;
+        }
         this.history.push({ role: "model", parts });
 
         const calls = parts.filter(p => p.functionCall).map(p => p.functionCall);
